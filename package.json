@@ -1,33 +1,32 @@
 {
-  "name": "careeros",
+  "name": "social-accounts-agent",
   "version": "0.1.0",
   "private": true,
-  "description": "CareerOS — AI career agent SaaS (monorepo)",
-  "workspaces": [
-    "packages/*",
-    "apps/*"
-  ],
+  "type": "module",
+  "description": "AI agent (Claude + MCP) that manages developer profiles, job applications and social posts with human approval.",
+  "scripts": {
+    "browser": "node scripts/browser.mjs",
+    "login": "node scripts/login.mjs",
+    "review": "node dashboard/server.mjs",
+    "agent": "node scripts/agent.mjs",
+    "jobs": "node scripts/agent.mjs jobs",
+    "profile": "node scripts/agent.mjs profile",
+    "content": "node scripts/agent.mjs content",
+    "engage": "node scripts/agent.mjs engage",
+    "execute": "node scripts/agent.mjs execute",
+    "schedule:print": "node scripts/schedule.mjs",
+    "check-env": "node scripts/check-env.mjs",
+    "devtest": "node devtest/run.mjs"
+  },
   "engines": {
     "node": ">=20"
   },
-  "scripts": {
-    "infra:up": "docker compose up -d postgres redis mailpit",
-    "infra:down": "docker compose down",
-    "build:shared": "npm run build -w @careeros/shared",
-    "db:migrate": "npm run db:migrate -w @careeros/api",
-    "db:deploy": "npm run db:deploy -w @careeros/api",
-    "db:seed": "npm run db:seed -w @careeros/api",
-    "dev:api": "npm run dev -w @careeros/api",
-    "dev:web": "npm run dev -w @careeros/web",
-    "build": "npm run build:shared && npm run build -w @careeros/api && npm run build -w @careeros/web",
-    "test": "npm run build:shared && npm test -w @careeros/shared && npm test -w @careeros/api && npm run test:e2e -w @careeros/api && npm test -w @careeros/web",
-    "lint": "npm run typecheck --workspaces --if-present"
-  },
-  "allowScripts": {
-    "prisma@6.19.3": true,
-    "@prisma/engines@6.19.3": true,
-    "@prisma/client@6.19.3": true,
-    "msgpackr-extract": false,
-    "esbuild@0.28.2": true
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@playwright/mcp": "^0.0.86",
+    "dotenv": "^18.0.10",
+    "marked": "^18.4.0",
+    "playwright-core": "^1.65.2",
+    "zod": "^4.6.7"
   }
 }

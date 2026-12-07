@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "career": {
+      "command": "node",
+      "args": ["mcp/career-server.mjs"]
+    },
+    "browser": {
+      "command": "node",
+      "args": ["node_modules/@playwright/mcp/cli.js", "--cdp-endpoint", "http://127.0.0.1:9222", "--output-dir", "logs/playwright"]
+    }
+  }
+}

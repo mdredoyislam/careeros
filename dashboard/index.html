@@ -1,0 +1,840 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Career Agent</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%232457d6'/%3E%3Cpath d='M6 9h12v9H6zM10 9V7h4v2' fill='none' stroke='white' stroke-width='1.8'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f4f5f7; --panel: #ffffff; --panel-2: #f9fafb; --ink: #16191f; --ink-2: #3d4450; --muted: #6b7482;
+    --line: #e4e7ec; --line-2: #eef0f3; --accent: #2457d6; --accent-ink: #ffffff; --accent-soft: #e8eefc;
+    --ok: #18794e; --ok-soft: #e3f4ea; --bad: #c0362c; --bad-soft: #fbe9e7; --warn: #a35a00; --warn-soft: #fdf0dc;
+    --info: #5b4bc4; --info-soft: #eeebfb; --shadow: 0 1px 2px rgba(16,24,40,.05), 0 1px 3px rgba(16,24,40,.06);
+    --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0e1014; --panel: #161a20; --panel-2: #1b2028; --ink: #e8eaee; --ink-2: #c3c8d0; --muted: #8b94a3;
+      --line: #262c35; --line-2: #1f242c; --accent: #6b93f5; --accent-ink: #0e1014; --accent-soft: #1c2740;
+      --ok: #4cc38a; --ok-soft: #13291f; --bad: #f2776c; --bad-soft: #32191a; --warn: #e5a54b; --warn-soft: #2f2414;
+      --info: #a397f2; --info-soft: #221f3a; --shadow: none;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0e1014; --panel: #161a20; --panel-2: #1b2028; --ink: #e8eaee; --ink-2: #c3c8d0; --muted: #8b94a3;
+    --line: #262c35; --line-2: #1f242c; --accent: #6b93f5; --accent-ink: #0e1014; --accent-soft: #1c2740;
+    --ok: #4cc38a; --ok-soft: #13291f; --bad: #f2776c; --bad-soft: #32191a; --warn: #e5a54b; --warn-soft: #2f2414;
+    --info: #a397f2; --info-soft: #221f3a; --shadow: none;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  button, input, textarea, select { font: inherit; color: inherit; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* Layout */
+  .app { display: grid; grid-template-columns: 232px 1fr; height: 100vh; }
+  aside { background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; padding: 18px 18px 14px; font-weight: 650; font-size: 15px; }
+  .brand .logo { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+  .brand .logo svg { width: 16px; height: 16px; }
+  nav { padding: 4px 10px; overflow-y: auto; flex: 1; }
+  .nav-label { font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); padding: 14px 10px 6px; }
+  .nav-item { display: flex; align-items: center; gap: 10px; width: 100%; padding: 7px 10px; border: 0; background: none;
+              border-radius: 7px; cursor: pointer; color: var(--ink-2); text-align: left; }
+  .nav-item:hover { background: var(--panel-2); }
+  .nav-item.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .nav-item .count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .nav-item .count.hot { background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 0 7px; font-weight: 600; }
+  .side-foot { border-top: 1px solid var(--line); padding: 12px 16px; font-size: 12px; color: var(--muted); display: grid; gap: 8px; }
+  .mode { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .mode.devtest { color: var(--warn); } .mode.live { color: var(--ok); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; display: inline-block; }
+
+  main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .topbar { display: flex; align-items: center; gap: 12px; padding: 14px 24px; border-bottom: 1px solid var(--line); background: var(--panel); }
+  .topbar h1 { font-size: 17px; margin: 0; font-weight: 650; }
+  .topbar .sub { color: var(--muted); font-size: 13px; }
+  .topbar .spacer { flex: 1; }
+  .search { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; background: var(--panel-2); width: 240px; color: var(--muted); }
+  .search input { border: 0; background: transparent; outline: none; width: 100%; color: var(--ink); }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; color: var(--ink-2); }
+  .icon-btn:hover { background: var(--panel-2); }
+  .content { flex: 1; overflow-y: auto; padding: 22px 24px 40px; }
+
+  /* Common */
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); }
+  .panel-h { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-bottom: 1px solid var(--line-2); font-weight: 600; }
+  .panel-h .more { margin-left: auto; font-weight: 500; font-size: 13px; }
+  .panel-b { padding: 14px 16px; }
+  .grid { display: grid; gap: 16px; }
+  .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .two { grid-template-columns: 1.4fr 1fr; }
+  .stat { padding: 16px; cursor: pointer; }
+  .stat:hover { border-color: var(--accent); }
+  .stat .k { color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 7px; }
+  .stat .v { font-size: 28px; font-weight: 650; margin-top: 4px; font-variant-numeric: tabular-nums; letter-spacing: -.5px; }
+  .stat .h { color: var(--muted); font-size: 12px; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 550; border-radius: 99px; padding: 1px 9px; white-space: nowrap; }
+  .b-pending { background: var(--warn-soft); color: var(--warn); } .b-approved { background: var(--info-soft); color: var(--info); }
+  .b-done { background: var(--ok-soft); color: var(--ok); } .b-rejected { background: var(--panel-2); color: var(--muted); }
+  .b-failed { background: var(--bad-soft); color: var(--bad); } .b-neutral { background: var(--panel-2); color: var(--ink-2); border: 1px solid var(--line); }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  .empty { text-align: center; color: var(--muted); padding: 48px 16px; }
+  .empty svg { width: 32px; height: 32px; margin-bottom: 8px; opacity: .6; }
+  .btn { display: inline-flex; align-items: center; gap: 7px; border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+         padding: 7px 14px; border-radius: 8px; cursor: pointer; font-weight: 550; }
+  .btn:hover { background: var(--panel-2); }
+  .btn.primary { background: var(--ok); border-color: var(--ok); color: #fff; } .btn.primary:hover { filter: brightness(1.06); }
+  .btn.danger { color: var(--bad); } .btn.danger:hover { background: var(--bad-soft); }
+  .btn kbd { font: 11px var(--mono); opacity: .7; border: 1px solid currentColor; border-radius: 4px; padding: 0 4px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { border: 1px solid var(--line); background: var(--panel); border-radius: 99px; padding: 3px 11px; cursor: pointer; font-size: 13px; color: var(--ink-2); }
+  .chip.on { background: var(--ink); color: var(--panel); border-color: var(--ink); }
+
+  /* Accounts */
+  .acct { display: grid; grid-template-columns: 30px 1fr auto auto; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line-2); }
+  .acct:last-child { border-bottom: 0; }
+  .pf { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; font-weight: 700; font-size: 12px; color: #fff; }
+  .pf-facebook { background: #3b5bdb; } .pf-twitter { background: #222; } .pf-linkedin { background: #0a66c2; }
+  .pf-bdjobs { background: #0f8a5f; } .pf-glassdoor { background: #2f9e44; } .pf-devtest { background: #9c6ade; }
+  .pf.sm { width: 22px; height: 22px; font-size: 10px; border-radius: 6px; }
+
+  /* Meters */
+  .meter { margin-bottom: 12px; } .meter:last-child { margin-bottom: 0; }
+  .meter .row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; }
+  .bar { height: 6px; background: var(--line-2); border-radius: 99px; overflow: hidden; }
+  .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+  .bar i.full { background: var(--bad); }
+
+  /* Activity */
+  .feed { list-style: none; margin: 0; padding: 0; }
+  .feed li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: start; padding: 9px 0; border-bottom: 1px solid var(--line-2); }
+  .feed li:last-child { border-bottom: 0; }
+  .feed .ic { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--panel-2); color: var(--muted); }
+  .feed .ic svg { width: 14px; height: 14px; }
+  .feed .ic.ok { background: var(--ok-soft); color: var(--ok); } .feed .ic.bad { background: var(--bad-soft); color: var(--bad); }
+  .feed .ic.info { background: var(--info-soft); color: var(--info); } .feed .ic.warn { background: var(--warn-soft); color: var(--warn); }
+  .feed time { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+  /* Checklist */
+  .check { display: flex; gap: 10px; align-items: flex-start; padding: 8px 0; }
+  .check .box { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--line); flex: none; display: grid; place-items: center; margin-top: 1px; }
+  .check.done .box { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .check.done .box svg { width: 12px; height: 12px; stroke-width: 3; }
+  .check.done .t { color: var(--muted); text-decoration: line-through; }
+  code { font: 12.5px var(--mono); background: var(--panel-2); border: 1px solid var(--line); padding: 0 5px; border-radius: 5px; }
+
+  /* Split view */
+  .split { display: grid; grid-template-columns: minmax(300px, 380px) 1fr; gap: 16px; align-items: start; }
+  .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+  .list { overflow: hidden; }
+  .li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line-2); cursor: pointer; align-items: start; }
+  .li:last-child { border-bottom: 0; }
+  .li:hover { background: var(--panel-2); }
+  .li.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
+  .li .t { font-weight: 600; line-height: 1.35; }
+  .li .m { font-size: 12px; color: var(--muted); margin-top: 3px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .score { font-weight: 650; font-size: 12px; font-variant-numeric: tabular-nums; border-radius: 6px; padding: 1px 7px; }
+  .s-hi { background: var(--ok-soft); color: var(--ok); } .s-mid { background: var(--warn-soft); color: var(--warn); } .s-lo { background: var(--bad-soft); color: var(--bad); }
+
+  .detail { position: sticky; top: 0; }
+  .detail > .panel { display: flex; flex-direction: column; max-height: calc(100vh - 150px); }
+  .detail .d-body { overflow-y: auto; flex: 1; min-height: 0; }
+  .d-head { padding: 18px 20px 14px; border-bottom: 1px solid var(--line-2); }
+  .d-head h2 { margin: 6px 0 4px; font-size: 19px; line-height: 1.3; letter-spacing: -.2px; }
+  .d-meta { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+  .d-body { padding: 16px 20px; display: grid; gap: 18px; }
+  .sec h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin: 0 0 8px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .sec h3 .r { margin-left: auto; text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .why { background: var(--panel-2); border: 1px solid var(--line-2); border-left: 3px solid var(--info); padding: 10px 12px; border-radius: 6px; color: var(--ink-2); }
+  textarea.edit { width: 100%; min-height: 96px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 12px; background: var(--panel);
+                  font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: var(--ink); }
+  textarea.edit:focus, input.f:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  textarea.edit[readonly] { background: var(--panel-2); color: var(--ink-2); }
+  input.f { border: 1px solid var(--line); border-radius: 7px; padding: 6px 9px; background: var(--panel); width: 100%; }
+  input.f[readonly] { background: var(--panel-2); }
+  .kv { display: grid; grid-template-columns: minmax(120px, 34%) 1fr; gap: 8px 12px; align-items: center; }
+  .kv label { color: var(--muted); font-size: 13px; }
+  .needs { color: var(--warn); font-weight: 600; }
+  .cv-frame { width: 100%; height: 520px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .cv-links { display: flex; gap: 12px; font-size: 13px; }
+  .diff { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .diff .col { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; white-space: pre-wrap; font-size: 13.5px; }
+  .diff .col.old { background: var(--bad-soft); border-color: transparent; }
+  .diff .col.new { background: var(--ok-soft); border-color: transparent; }
+  .post-prev { border: 1px solid var(--line); border-radius: 10px; padding: 14px; background: var(--panel); }
+  .post-prev .who { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+  .post-prev .av { width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-weight: 700; }
+  .post-prev .txt { white-space: pre-wrap; }
+  .counter { font-variant-numeric: tabular-nums; } .counter.over { color: var(--bad); font-weight: 650; }
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 4px; }
+  .timeline li { position: relative; padding: 0 0 12px 18px; font-size: 13px; }
+  .timeline li::before { content: ""; position: absolute; left: 0; top: 6px; width: 8px; height: 8px; border-radius: 50%; background: var(--line); }
+  .timeline li::after { content: ""; position: absolute; left: 3.5px; top: 16px; bottom: 0; width: 1px; background: var(--line); }
+  .timeline li:last-child::after { display: none; }
+  .timeline li.ok::before { background: var(--ok); } .timeline li.bad::before { background: var(--bad); } .timeline li.info::before { background: var(--info); } .timeline li.warn::before { background: var(--warn); }
+  .result { background: var(--ok-soft); color: var(--ink); border-radius: 8px; padding: 10px 12px; font-size: 13.5px; }
+  .result.bad { background: var(--bad-soft); }
+  .d-actions { flex-shrink: 0; display: flex; gap: 8px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--panel); border-radius: 0 0 var(--radius) var(--radius); }
+  .d-actions .spacer { flex: 1; }
+  .dirty { font-size: 12px; color: var(--warn); }
+
+  /* CV grid */
+  .cvs { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+  .cv-card { padding: 14px; display: grid; gap: 8px; }
+  .cv-card .ico { width: 38px; height: 46px; border-radius: 5px; background: var(--bad-soft); color: var(--bad); display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+  .cv-card .n { font-weight: 600; word-break: break-word; }
+
+
+  /* CV builder */
+  .b-top { display: flex; gap: 12px; align-items: stretch; flex-wrap: wrap; margin-bottom: 14px; }
+  .tpls { display: flex; gap: 8px; flex-wrap: wrap; flex: 1 1 600px; }
+  .tpl { border: 1px solid var(--line); background: var(--panel); border-radius: 9px; padding: 8px 10px 8px 8px; cursor: pointer; display: flex; gap: 9px; align-items: center; text-align: left; flex: 1 1 170px; max-width: 240px; }
+  .tpl:hover { border-color: var(--accent); }
+  .tpl.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .tpl .thumb { width: 34px; height: 44px; border-radius: 3px; background: #fff; border: 1px solid #d9dde3; flex: none; padding: 5px 4px; display: grid; gap: 2.5px; align-content: start; }
+  .tpl .thumb i { display: block; height: 2px; background: #c9ced6; border-radius: 1px; }
+  .tpl .thumb i.h { height: 3.5px; width: 70%; background: #4a5260; } .tpl .thumb i.s { width: 45%; }
+  .tpl-modern .thumb i.s { background: #0b5cad; } .tpl-classic .thumb i.h { margin: 0 auto; } .tpl-classic .thumb { font-family: Georgia; }
+  .tpl-compact .thumb { gap: 1.5px; } .tpl-compact .thumb i.s { background: #c7d3e3; width: 100%; height: 3px; }
+  .tpl-minimal .thumb i.h { background: #8a919c; height: 3px; } .tpl-minimal .thumb { gap: 3.5px; }
+  .tpl b { display: block; font-size: 13px; } .tpl > span:last-child > span { font-size: 11.5px; color: var(--muted); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .b-acts { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .btn.blue { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .btn:disabled { opacity: .55; cursor: progress; }
+  .builder { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr) 300px; gap: 14px; align-items: start; }
+  .b-col { display: flex; flex-direction: column; min-height: 0; height: calc(100vh - 205px); min-height: 520px; }
+  .b-col .panel-h { gap: 6px; flex-wrap: wrap; }
+  .b-col .panel-h .tools { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+  .mini { border: 1px solid var(--line); background: var(--panel); border-radius: 6px; padding: 2px 8px; font-size: 12px; cursor: pointer; color: var(--ink-2); }
+  .mini:hover { background: var(--panel-2); }
+  textarea.md { flex: 1; width: 100%; border: 0; resize: none; padding: 14px 16px; background: var(--panel); color: var(--ink); font: 12.8px/1.6 var(--mono); outline: none; border-radius: 0 0 var(--radius) var(--radius); tab-size: 2; }
+  .pv { flex: 1; border: 0; width: 100%; background: #e6e9ef; border-radius: 0 0 var(--radius) var(--radius); }
+  .side-col { display: grid; gap: 14px; align-content: start; max-height: calc(100vh - 205px); overflow-y: auto; }
+  .ring { --p: 0; width: 76px; height: 76px; border-radius: 50%; flex: none; display: grid; place-items: center;
+          background: conic-gradient(var(--c) calc(var(--p) * 1%), var(--line-2) 0); }
+  .ring b { width: 60px; height: 60px; border-radius: 50%; background: var(--panel); display: grid; place-items: center; font-size: 21px; font-variant-numeric: tabular-nums; }
+  .ats-h { display: flex; gap: 14px; align-items: center; }
+  .ats-list { list-style: none; margin: 10px 0 0; padding: 0; }
+  .ats-list li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line-2); font-size: 13px; }
+  .ats-list .st { width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; margin-top: 2px; color: #fff; }
+  .ats-list .st svg { width: 10px; height: 10px; stroke-width: 3.2; }
+  .st.ok { background: var(--ok); } .st.warn { background: var(--warn); } .st.fail { background: var(--bad); }
+  .ats-list .d { color: var(--muted); font-size: 12px; word-break: break-word; }
+  textarea.jd { width: 100%; min-height: 120px; resize: vertical; border: 1px solid var(--line); border-radius: 8px; padding: 9px 10px; background: var(--panel); font-size: 12.5px; }
+  .kw { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .kw span { font-size: 11.5px; border-radius: 99px; padding: 1px 8px; }
+  .kw .y { background: var(--ok-soft); color: var(--ok); } .kw .n { background: var(--bad-soft); color: var(--bad); }
+  .note { font-size: 12px; color: var(--muted); }
+  .undo-bar { display: flex; gap: 8px; align-items: center; background: var(--info-soft); color: var(--info); padding: 7px 12px; font-size: 13px; border-bottom: 1px solid var(--line-2); }
+  @media (max-width: 1350px) { .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .side-col { grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); max-height: none; } }
+  @media (max-width: 860px) { .builder { grid-template-columns: 1fr; } .b-col { height: 70vh; } }
+
+  /* Toast */
+  .toasts { position: fixed; bottom: 20px; right: 20px; display: grid; gap: 8px; z-index: 50; }
+  .toast { background: var(--ink); color: var(--panel); padding: 10px 14px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.18); font-size: 13.5px; animation: in .18s ease-out; }
+  .toast.bad { background: var(--bad); color: #fff; }
+  @keyframes in { from { transform: translateY(8px); opacity: 0; } }
+
+  .menu-btn { display: none; }
+  @media (max-width: 1100px) { .stats { grid-template-columns: repeat(2, 1fr); } .two { grid-template-columns: 1fr; } }
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 1fr; }
+    aside { position: fixed; inset: 0 auto 0 0; width: 250px; z-index: 40; transform: translateX(-100%); transition: transform .2s; }
+    aside.open { transform: none; box-shadow: 0 0 40px rgba(0,0,0,.3); }
+    .menu-btn { display: inline-flex; }
+    .split { grid-template-columns: 1fr; }
+    .detail { position: static; }
+    .detail > .panel { max-height: none; }
+    .d-actions { position: sticky; bottom: 0; }
+    .search { display: none; }
+    .content, .topbar { padding-left: 16px; padding-right: 16px; }
+    .diff { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <aside id="side">
+    <div class="brand"><div class="logo"><svg viewBox="0 0 24 24"><path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/></svg></div>Career Agent</div>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="foot"></div>
+  </aside>
+  <main>
+    <div class="topbar">
+      <button class="icon-btn menu-btn" id="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <div><h1 id="title">Overview</h1><div class="sub" id="subtitle"></div></div>
+      <div class="spacer"></div>
+      <label class="search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="q" placeholder="Search drafts…  ( / )"></label>
+      <button class="icon-btn" id="refresh" title="Refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg></button>
+      <button class="icon-btn" id="theme" title="Toggle theme"><svg viewBox="0 0 24 24"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+    </div>
+    <div class="content" id="content"></div>
+  </main>
+</div>
+<div class="toasts" id="toasts"></div>
+
+<script>
+// ---------- helpers ----------
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const safeUrl = (u) => (/^https?:\/\//i.test(u || '') ? esc(u) : '#');
+const I = {
+  home: '<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+  inbox: '<path d="M3 13h5l2 3h4l2-3h5"/><path d="M5 5h14l2 8v6H3v-6z"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  job: '<path d="M4 7h16v12H4z"/><path d="M9 7V5h6v2"/><path d="M4 12h16"/>',
+  post: '<path d="M4 5h16v11H8l-4 4z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  archive: '<path d="M3 5h18v4H3z"/><path d="M5 9v10h14V9"/><path d="M10 13h4"/>',
+  file: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>',
+  pulse: '<path d="M3 12h4l3-7 4 14 3-7h4"/>', sparkle: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/>',
+  download: '<path d="M12 4v11M7 10l5 5 5-5"/><path d="M4 20h16"/>', save: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+  check: '<path d="m5 12 5 5 9-10"/>', x: '<path d="M6 6l12 12M18 6 6 18"/>', key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/>',
+  send: '<path d="M4 12 20 4l-6 16-3-7z"/>', edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/>', ext: '<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v6H4V6h6"/>',
+  alert: '<path d="M12 4 2 20h20z"/><path d="M12 10v4M12 17v.5"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>',
+};
+const icon = (n) => `<svg viewBox="0 0 24 24">${I[n] || ''}</svg>`;
+const PF = { facebook: 'FB', twitter: 'X', linkedin: 'in', bdjobs: 'bd', glassdoor: 'GD', devtest: 'DT' };
+const PF_NAME = { facebook: 'Facebook', twitter: 'X / Twitter', linkedin: 'LinkedIn', bdjobs: 'bdjobs', glassdoor: 'Glassdoor', devtest: 'DevTest board' };
+const TYPE = {
+  job_application: { label: 'Job application', icon: 'job', field: 'coverLetter', fieldLabel: 'Cover letter' },
+  post: { label: 'Post', icon: 'post', field: 'text', fieldLabel: 'Post text' },
+  profile_update: { label: 'Profile update', icon: 'user', field: 'proposed', fieldLabel: 'Proposed text' },
+  engagement: { label: 'Engagement', icon: 'heart', field: 'text', fieldLabel: 'Message' },
+};
+const STATUS_LABEL = { pending: 'Needs review', approved: 'Approved', done: 'Done', rejected: 'Rejected', failed: 'Failed' };
+const pfBadge = (p, sm) => `<span class="pf pf-${esc(p)}${sm ? ' sm' : ''}" title="${esc(PF_NAME[p] || p)}">${esc(PF[p] || p.slice(0, 2))}</span>`;
+const stBadge = (s) => `<span class="badge b-${esc(s)}">${esc(STATUS_LABEL[s] || s)}</span>`;
+const scoreBadge = (n) => (n == null ? '' : `<span class="score ${n >= 80 ? 's-hi' : n >= 60 ? 's-mid' : 's-lo'}">${esc(n)}%</span>`);
+function ago(iso) {
+  if (!iso) return '';
+  const diff = (Date.now() - new Date(iso)) / 1000, s = Math.abs(diff);
+  const span = s < 60 ? null : s < 3600 ? `${Math.floor(s / 60)}m` : s < 86400 ? `${Math.floor(s / 3600)}h` : `${Math.floor(s / 86400)}d`;
+  if (!span) return 'just now';
+  return diff < 0 ? `in ${span}` : `${span} ago`;
+}
+const fmtDate = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const toLocal = (iso) => (iso ? new Date(new Date(iso).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : '');
+function toast(msg, bad) {
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 3200);
+}
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-By': 'dashboard' }, body: JSON.stringify(body) } : {});
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+
+// ---------- state ----------
+const S = { view: 'overview', items: [], activity: [], summary: null, sessions: {}, sel: null, dirty: false,
+            q: '', status: 'all', platform: 'all' };
+const VIEWS = [
+  { group: 'Workspace' },
+  { id: 'overview', label: 'Overview', icon: 'home' },
+  { id: 'review', label: 'Needs review', icon: 'inbox', filter: (i) => i.status === 'pending', hot: true },
+  { id: 'scheduled', label: 'Approved & scheduled', icon: 'clock', filter: (i) => i.status === 'approved' },
+  { id: 'builder', label: 'CV builder', icon: 'edit' },
+  { group: 'By type' },
+  { id: 'jobs', label: 'Job applications', icon: 'job', filter: (i) => i.type === 'job_application', statusChips: true },
+  { id: 'posts', label: 'Posts', icon: 'post', filter: (i) => i.type === 'post', statusChips: true },
+  { id: 'profile', label: 'Profile updates', icon: 'user', filter: (i) => i.type === 'profile_update', statusChips: true },
+  { id: 'engage', label: 'Engagement', icon: 'heart', filter: (i) => i.type === 'engagement', statusChips: true },
+  { group: 'Records' },
+  { id: 'history', label: 'History', icon: 'archive', filter: (i) => ['done', 'rejected', 'failed'].includes(i.status), statusChips: ['done', 'rejected', 'failed'] },
+  { id: 'cvs', label: 'Generated CVs', icon: 'file' },
+  { id: 'activity', label: 'Activity log', icon: 'pulse' },
+];
+const view = () => VIEWS.find((v) => v.id === S.view);
+
+// ---------- data ----------
+async function loadAll() {
+  const [items, activity, summary] = await Promise.all([api('/api/items'), api('/api/activity'), api('/api/summary')]);
+  Object.assign(S, { items, activity, summary });
+  api('/api/sessions').then((s) => { S.sessions = s; if (S.view === 'overview') render(); }).catch(() => {});
+}
+
+// ---------- sidebar ----------
+function renderNav() {
+  $('#nav').innerHTML = VIEWS.map((v) => {
+    if (v.group) return `<div class="nav-label">${v.group}</div>`;
+    const n = v.filter ? S.items.filter(v.filter).length : v.id === 'cvs' ? (S.summary?.cvs.length ?? 0) : null;
+    const cnt = n == null ? '' : `<span class="count ${v.hot && n ? 'hot' : ''}">${n}</span>`;
+    return `<button class="nav-item ${S.view === v.id ? 'on' : ''}" data-v="${v.id}">${icon(v.icon)}${v.label}${cnt}</button>`;
+  }).join('');
+  const sm = S.summary;
+  $('#foot').innerHTML = sm ? `
+    <span class="mode ${sm.devtest ? 'devtest' : 'live'}"><span class="dot"></span>${sm.devtest ? 'DevTest data' : 'Live accounts'}</span>
+    <span title="${esc(sm.home)}">${sm.total} items in queue</span>
+    <span>Shortcuts: <code>j</code>/<code>k</code> move · <code>a</code> approve · <code>r</code> reject</span>` : '';
+}
+
+// ---------- overview ----------
+function renderOverview() {
+  const sm = S.summary, bs = sm.byStatus;
+  const doneToday = S.items.filter((i) => i.status === 'done' && i.updatedAt.slice(0, 10) === new Date().toISOString().slice(0, 10)).length;
+  const stat = (k, v, h, ic, go) => `<div class="panel stat" data-go="${go}"><div class="k">${icon(ic)}${k}</div><div class="v">${v}</div><div class="h">${h}</div></div>`;
+  const platforms = Object.keys(sm.creds);
+  const sess = (p) => {
+    const s = S.sessions[p];
+    if (!s) return '<span class="badge b-neutral">checking…</span>';
+    return { logged_in: '<span class="badge b-done">Signed in</span>', logged_out: '<span class="badge b-rejected">Signed out</span>',
+             unknown: '<span class="badge b-neutral">Cookies present</span>', browser_off: '<span class="badge b-rejected">Browser off</span>' }[s] || '';
+  };
+  const accounts = platforms.map((p) => `<div class="acct">${pfBadge(p)}<div><div style="font-weight:600">${esc(PF_NAME[p] || p)}</div>
+      <div class="small muted">${sm.creds[p] ? 'Credentials in .env' : 'No credentials in .env'}</div></div>
+      ${sm.creds[p] ? '<span class="badge b-done">' + icon('key') + ' set</span>' : '<span class="badge b-failed">missing</span>'}${sess(p)}</div>`).join('');
+  const limits = sm.limits.map((l) => {
+    const pct = Math.min(100, Math.round((l.used / l.max) * 100));
+    return `<div class="meter"><div class="row"><span>${esc(TYPE[l.type]?.label || l.type)}</span><span class="muted">${l.used} / ${l.max}</span></div>
+      <div class="bar"><i class="${pct >= 100 ? 'full' : ''}" style="width:${pct}%"></i></div></div>`;
+  }).join('');
+  const anyCreds = Object.values(sm.creds).some(Boolean);
+  const steps = [
+    [anyCreds, 'Add account credentials to <code>.env</code>, then check with <code>npm run check-env</code>'],
+    [sm.profileFilled, 'Write your real CV in the <a href="#" data-go="builder">CV builder</a> and set targets in <code>profile/preferences.md</code>'],
+    [Object.values(S.sessions).includes('logged_in'), 'Start Chrome with <code>npm run browser</code>, then sign in with <code>npm run login</code>'],
+    [sm.total > 0, 'Generate drafts with <code>npm run jobs</code> (also <code>content</code>, <code>profile</code>, <code>engage</code>)'],
+    [bs.done > 0, 'Approve drafts here, then run <code>npm run execute</code>'],
+  ];
+  const setup = steps.every((s) => s[0]) ? '' : `<div class="panel"><div class="panel-h">${icon('check')}Getting started<span class="more muted">${steps.filter((s) => s[0]).length} / ${steps.length}</span></div>
+    <div class="panel-b">${steps.map(([d, t]) => `<div class="check ${d ? 'done' : ''}"><span class="box">${d ? icon('check') : ''}</span><span class="t">${t}</span></div>`).join('')}</div></div>`;
+  const next = sm.nextScheduled;
+  return `
+    <div class="grid stats">
+      ${stat('Needs review', bs.pending, bs.pending ? 'Waiting for your decision' : 'All caught up', 'inbox', 'review')}
+      ${stat('Approved & scheduled', bs.approved, next ? `Next: ${esc(fmtDate(next.scheduledFor))}` : 'Run npm run execute to act', 'clock', 'scheduled')}
+      ${stat('Done today', doneToday, `${bs.done} done in total`, 'check', 'history')}
+      ${stat('Failed', bs.failed, bs.failed ? 'Check the reason, then reopen' : 'No failures', 'alert', 'history')}
+    </div>
+    <div class="grid two" style="margin-top:16px">
+      <div class="grid" style="align-content:start">
+        ${setup}
+        <div class="panel"><div class="panel-h">${icon('pulse')}Recent activity<a class="more" href="#" data-go="activity">View all</a></div>
+          <div class="panel-b">${feed(S.activity.slice(0, 8))}</div></div>
+      </div>
+      <div class="grid" style="align-content:start">
+        <div class="panel"><div class="panel-h">${icon('user')}Accounts</div><div class="panel-b" style="padding-top:4px;padding-bottom:4px">${accounts}</div></div>
+        <div class="panel"><div class="panel-h">${icon('clock')}Today's limits<span class="more muted small">resets daily</span></div><div class="panel-b">${limits}</div></div>
+      </div>
+    </div>`;
+}
+
+// ---------- activity ----------
+function describe(a) {
+  const it = S.items.find((i) => i.id === a.id);
+  const name = it ? `<a href="#" data-open="${esc(it.id)}">${esc(it.title)}</a>` : esc(a.id || '');
+  const pf = PF_NAME[a.platform] || a.platform || '';
+  switch (a.kind) {
+    case 'login': return { ic: a.status === 'logged_in' || a.status === 'already_logged_in' ? 'ok' : 'warn', i: 'key',
+      t: `Login to <b>${esc(pf)}</b>: ${esc(String(a.status).replace(/_/g, ' '))}` };
+    case 'draft': return { ic: 'info', i: 'edit', t: a.duplicate ? `Skipped duplicate draft on ${esc(pf)}` : `Agent drafted ${esc(TYPE[a.type]?.label.toLowerCase() || a.type)}: ${name}` };
+    case 'review': return { ic: a.action === 'approve' ? 'ok' : a.action === 'reject' ? 'bad' : 'info', i: a.action === 'approve' ? 'check' : a.action === 'reject' ? 'x' : 'undo',
+      t: `You ${esc(a.action === 'approve' ? 'approved' : a.action === 'reject' ? 'rejected' : 'reopened')} ${name}` };
+    case 'executed': return { ic: a.status === 'done' ? 'ok' : 'bad', i: a.status === 'done' ? 'send' : 'alert',
+      t: `${a.status === 'done' ? 'Executed' : 'Failed to execute'} ${name}` };
+    default: return { ic: '', i: 'pulse', t: esc(a.kind) };
+  }
+}
+function feed(list) {
+  if (!list.length) return `<div class="empty" style="padding:24px">${icon('pulse')}<div>No activity yet</div></div>`;
+  return `<ul class="feed">${list.map((a) => { const d = describe(a);
+    return `<li><span class="ic ${d.ic}">${icon(d.i)}</span><span>${d.t}</span><time title="${esc(fmtDate(a.at))}">${ago(a.at)}</time></li>`; }).join('')}</ul>`;
+}
+
+// ---------- queue list + detail ----------
+function filtered() {
+  const v = view(), q = S.q.toLowerCase();
+  return S.items.filter(v.filter)
+    .filter((i) => S.status === 'all' || i.status === S.status)
+    .filter((i) => S.platform === 'all' || i.platform === S.platform)
+    .filter((i) => !q || `${i.title} ${i.rationale} ${JSON.stringify(i.payload)}`.toLowerCase().includes(q));
+}
+function renderQueue() {
+  const v = view(), list = filtered();
+  if (S.sel && !list.some((i) => i.id === S.sel)) S.sel = null;
+  if (!S.sel && list.length && innerWidth > 860) S.sel = list[0].id;
+  const all = S.items.filter(v.filter);
+  const platforms = [...new Set(all.map((i) => i.platform))];
+  const statuses = v.statusChips === true ? ['pending', 'approved', 'done', 'rejected', 'failed'] : v.statusChips || [];
+  const chips = (key, vals, label) => vals.length > 1 || key === 'status' && vals.length ? `<div class="chips">${['all', ...vals].map((x) =>
+    `<button class="chip ${S[key] === x ? 'on' : ''}" data-chip="${key}" data-val="${esc(x)}">${x === 'all' ? 'All ' + label : esc(label === 'platforms' ? PF_NAME[x] || x : STATUS_LABEL[x] || x)}</button>`).join('')}</div>` : '';
+  const toolbar = `<div class="toolbar">${statuses.length ? chips('status', statuses, 'statuses') : ''}${chips('platform', platforms, 'platforms')}</div>`;
+  if (!all.length) return emptyFor(v);
+  const rows = list.map((i) => `<div class="li ${S.sel === i.id ? 'on' : ''}" data-sel="${esc(i.id)}">
+      ${pfBadge(i.platform, true)}
+      <div><div class="t">${esc(i.title)}</div><div class="m">${stBadge(i.status)}<span>${esc(TYPE[i.type]?.label || i.type)}</span>·<span>${ago(i.createdAt)}</span>
+        ${i.scheduledFor ? `·<span>${icon('clock')} ${esc(fmtDate(i.scheduledFor))}</span>` : ''}</div></div>
+      ${scoreBadge(i.payload?.matchScore)}</div>`).join('');
+  const sel = list.find((i) => i.id === S.sel);
+  return `${toolbar}<div class="split">
+    <div class="panel list">${rows || `<div class="empty">No matches for these filters</div>`}</div>
+    <div class="detail" id="detail">${sel ? detail(sel) : `<div class="panel empty">${icon('inbox')}<div>Select an item to review</div></div>`}</div></div>`;
+}
+function emptyFor(v) {
+  const msg = {
+    review: ['Nothing waiting for review', 'New drafts appear here after the agent runs, for example <code>npm run jobs</code>.'],
+    scheduled: ['Nothing approved yet', 'Approve drafts in <b>Needs review</b>. <code>npm run execute</code> carries them out.'],
+    jobs: ['No job applications yet', 'Run <code>npm run jobs</code> to find matching jobs and draft tailored CVs.'],
+    posts: ['No posts yet', 'Run <code>npm run content</code> to analyse your posts and draft the coming week.'],
+    profile: ['No profile suggestions yet', 'Run <code>npm run profile</code> to review your profiles.'],
+    engage: ['No engagement drafts yet', 'Run <code>npm run engage</code> to draft replies and comments.'],
+    history: ['No history yet', 'Done, rejected and failed items are listed here.'],
+  }[v.id] || ['Empty', ''];
+  return `<div class="panel empty">${icon(v.icon)}<div style="font-weight:600;color:var(--ink);margin-bottom:4px">${msg[0]}</div><div>${msg[1]}</div></div>`;
+}
+
+function detail(i) {
+  const p = i.payload || {}, T = TYPE[i.type] || {}, editable = i.status === 'pending';
+  const link = p.jobUrl || p.targetUrl;
+  const meta = [pfBadge(i.platform, true), `<span>${esc(PF_NAME[i.platform] || i.platform)}</span>`, '·', `<span>${esc(T.label)}</span>`,
+    p.company ? `·<span>${esc(p.company)}</span>` : '', p.location ? `·<span>${esc(p.location)}</span>` : '', p.applyMethod ? `·<span>${esc(String(p.applyMethod).replace(/_/g, ' '))}</span>` : ''].join(' ');
+  let body = '';
+  // Outcome first: for done/failed items it's what you came to see.
+  if (i.result) body += sec(i.status === 'failed' ? 'Failure reason' : 'Result', `<div class="result ${i.status === 'failed' ? 'bad' : ''}">${esc(i.result)}</div>`);
+  if (i.rationale) body += sec('Why the agent suggests this', `<div class="why">${esc(i.rationale)}</div>`);
+  if (link) body += sec('Link', `<a href="${safeUrl(link)}" target="_blank" rel="noopener">${esc(link)} ${icon('ext')}</a>`);
+
+  if (i.type === 'job_application') {
+    body += sec(T.fieldLabel, field(i, editable), `<span class="r small muted counter" data-count>${wc(p.coverLetter)} words</span>`);
+    if (p.answers && typeof p.answers === 'object' && Object.keys(p.answers).length) {
+      body += sec('Application answers', `<div class="kv">${Object.entries(p.answers).map(([k, v]) =>
+        `<label>${esc(k)}</label><input class="f ${/NEEDS USER INPUT/i.test(v) ? 'needs' : ''}" data-answer="${esc(k)}" value="${esc(v)}" ${editable ? '' : 'readonly'}>`).join('')}</div>`);
+    }
+    if (p.cvPdfPath) {
+      const f = p.cvPdfPath.split('/').pop();
+      body += sec('Tailored CV', `<iframe class="cv-frame" src="/api/cv?f=${encodeURIComponent(f)}#view=FitH" title="CV preview"></iframe>`,
+        `<span class="r cv-links"><a href="/api/cv?f=${encodeURIComponent(f)}" target="_blank">Open PDF</a><a href="/api/cv?f=${encodeURIComponent(f.replace(/\.pdf$/, '.md'))}" target="_blank">Markdown</a></span>`);
+    }
+  } else if (i.type === 'post') {
+    const limit = i.platform === 'twitter' ? 280 : null;
+    body += sec(T.fieldLabel, field(i, editable), `<span class="r small muted counter" data-count data-limit="${limit || ''}">${countLabel(p.text, limit)}</span>`);
+    body += sec('Preview', `<div class="post-prev"><div class="who"><div class="av">Me</div>
+      <div><div style="font-weight:600">You</div><div class="small muted">${esc(PF_NAME[i.platform])} · ${i.scheduledFor ? esc(fmtDate(i.scheduledFor)) : 'when approved'}</div></div></div>
+      <div class="txt" data-preview>${esc(p.text)}</div></div>`);
+    body += sec('Schedule', `<input type="datetime-local" class="f" style="max-width:260px" data-sched value="${toLocal(i.scheduledFor)}" ${editable ? '' : 'disabled'}>
+      <div class="small muted" style="margin-top:4px">Leave empty to post as soon as it's approved and <code>execute</code> runs.</div>`);
+  } else if (i.type === 'profile_update') {
+    body += sec(`Section: ${esc(p.section || '')}`, `<div class="diff"><div><div class="small muted" style="margin-bottom:4px">Current</div><div class="col old">${esc(p.current || '(empty)')}</div></div>
+      <div><div class="small muted" style="margin-bottom:4px">Proposed</div>${field(i, editable, 'min-height:140px')}</div></div>`);
+    if (p.howTo) body += sec('How it will be applied', `<div class="muted">${esc(p.howTo)}</div>`);
+  } else if (i.type === 'engagement') {
+    body += sec('Action', `<span class="badge b-neutral">${esc(p.action)}</span>${p.context ? `<div class="muted" style="margin-top:6px">${esc(p.context)}</div>` : ''}`);
+    if (p.text != null) body += sec(T.fieldLabel, field(i, editable, 'min-height:120px'));
+    if (Array.isArray(p.targets)) body += sec('Targets', p.targets.map((u) => `<div><a href="${safeUrl(u)}" target="_blank" rel="noopener">${esc(u)}</a></div>`).join(''));
+  }
+  body += sec('History', `<ul class="timeline">${(i.history || []).slice().reverse().map((h) =>
+    `<li class="${{ done: 'ok', approved: 'ok', failed: 'bad', rejected: 'bad', pending: h.note === 'edited' ? 'info' : 'warn' }[h.status] || ''}">
+      <b>${esc(h.note === 'edited' ? 'Edited' : STATUS_LABEL[h.status] || h.status)}</b> <span class="muted">by ${esc(h.by)} · ${esc(fmtDate(h.at))}</span>
+      ${h.note && !['edited', 'approve', 'reject', 'reopen'].includes(h.note) && h.note !== i.result ? `<div class="muted small">${esc(h.note)}</div>` : ''}</li>`).join('')}</ul>`);
+
+  const actions = editable
+    ? `<button class="btn primary" data-act="approve">${icon('check')}Approve <kbd>A</kbd></button>
+       <button class="btn" data-act="save">${icon('edit')}Save edits</button><span class="dirty" id="dirty" hidden>Unsaved changes</span>
+       <span class="spacer"></span><button class="btn danger" data-act="reject">${icon('x')}Reject <kbd>R</kbd></button>`
+    : i.status === 'approved'
+      ? `<span class="muted small">Approved. <code>npm run execute</code> will carry this out${i.scheduledFor ? ' at the scheduled time' : ''}.</span><span class="spacer"></span><button class="btn danger" data-act="reject">${icon('x')}Cancel</button>`
+      : ['rejected', 'failed'].includes(i.status)
+        ? `<span class="muted small">${i.status === 'failed' ? 'Fix the issue, then reopen to review again.' : 'Reopen to edit and approve it after all.'}</span><span class="spacer"></span><button class="btn" data-act="reopen">${icon('undo')}Reopen</button>`
+        : `<span class="muted small">Completed ${esc(fmtDate(i.updatedAt))}.</span>`;
+
+  return `<div class="panel" data-id="${esc(i.id)}">
+    <div class="d-head"><div class="d-meta">${stBadge(i.status)} ${scoreBadge(p.matchScore)} <span class="muted small" style="margin-left:auto">${esc(i.id)}</span></div>
+      <h2>${esc(i.title)}</h2><div class="d-meta">${meta}</div></div>
+    <div class="d-body">${body}</div>
+    <div class="d-actions">${actions}</div></div>`;
+}
+const sec = (h, inner, right = '') => `<div class="sec"><h3>${h}${right}</h3>${inner}</div>`;
+const wc = (t) => String(t || '').trim().split(/\s+/).filter(Boolean).length;
+const countLabel = (t, limit) => (limit ? `${String(t || '').length} / ${limit}` : `${String(t || '').length} chars`);
+function field(i, editable, style = '') {
+  const f = TYPE[i.type].field;
+  return `<textarea class="edit" data-field="${f}" ${editable ? '' : 'readonly'} style="${style}">${esc(i.payload?.[f])}</textarea>`;
+}
+
+// ---------- CVs ----------
+function renderCvs() {
+  const cvs = S.summary.cvs;
+  if (!cvs.length) return `<div class="panel empty">${icon('file')}<div style="font-weight:600;color:var(--ink)">No CVs generated yet</div><div>A tailored CV is generated for every drafted job application, or make one in the <a href="#" data-go="builder">CV builder</a>.</div></div>`;
+  const usedBy = (n) => S.items.find((i) => (i.payload?.cvPdfPath || '').endsWith('/' + n));
+  return `<div class="grid cvs">${cvs.map((c) => { const it = usedBy(c.name);
+    return `<div class="panel cv-card"><div class="ico">PDF</div><div class="n">${esc(c.name.replace(/\.pdf$/, ''))}</div>
+      <div class="small muted">${(c.size / 1024).toFixed(0)} KB · ${ago(c.mtime)}</div>
+      ${it ? `<div class="small">For <a href="#" data-open="${esc(it.id)}">${esc(it.title)}</a> ${stBadge(it.status)}</div>` : ''}
+      <div class="cv-links small"><a href="/api/cv?f=${encodeURIComponent(c.name)}" target="_blank">Open PDF</a><a href="/api/cv?f=${encodeURIComponent(c.name.replace(/\.pdf$/, '.md'))}" target="_blank">Markdown</a></div></div>`; }).join('')}</div>`;
+}
+
+
+// ---------- CV builder ----------
+const SAMPLE_CV = `# Ayesha Rahman
+Full Stack Developer · Dhaka, Bangladesh · ayesha.rahman@email.com · +880 1711-000000 · linkedin.com/in/ayesha-rahman · github.com/ayesha-rahman
+
+## Summary
+Full stack developer with 4 years of experience building React and Node.js products for fintech and e-commerce. Shipped features used by 200k+ monthly users and led the move from a PHP monolith to TypeScript services.
+
+## Skills
+- **Languages:** TypeScript, JavaScript, SQL, Python
+- **Frontend:** React, Next.js, Redux Toolkit, Tailwind CSS, Jest, Playwright
+- **Backend:** Node.js, NestJS, Express, REST APIs, GraphQL
+- **Databases:** PostgreSQL, MongoDB, Redis
+- **Cloud / DevOps:** AWS (EC2, S3, Lambda, RDS), Docker, GitHub Actions, Nginx
+
+## Experience
+### Software Engineer — PayFlow Ltd, Dhaka (Mar 2023 – Present)
+- Built the merchant onboarding flow in Next.js and NestJS, cutting sign-up time from 3 days to 4 hours
+- Designed a PostgreSQL ledger service processing 50k transactions/day with zero reconciliation errors in 12 months
+- Reduced API p95 latency by 38% with Redis caching and query indexing
+- Mentored 2 junior developers and introduced pull-request review guidelines
+
+### Junior Software Engineer — ShopNest, Dhaka (Jan 2021 – Feb 2023)
+- Developed 15+ React storefront features for a marketplace with 200k monthly users
+- Migrated 3 legacy PHP modules to Node.js/TypeScript services with 85% test coverage
+- Automated deployments with Docker and GitHub Actions, reducing release time from 2 hours to 15 minutes
+
+## Projects
+### BazarList — github.com/ayesha-rahman/bazarlist
+- Open-source grocery list PWA in React and Firebase with offline sync; 1.2k installs
+
+## Education
+### BSc in Computer Science and Engineering — BRAC University (2020)
+
+## Certifications
+- AWS Certified Developer – Associate (2024)
+
+## Languages
+- Bangla (native), English (professional)
+`;
+const SNIPPETS = {
+  job: '\n### Job Title — Company, City (Mon YYYY – Present)\n- Built … resulting in …% improvement\n- Led …\n',
+  project: '\n### Project Name — github.com/you/project\n- What it does, stack, and a result (users, stars, speed)\n',
+  edu: '\n### Degree — Institution (YYYY)\n',
+};
+const C = { undoMsg: '', lastPdf: null, loaded: false, md: '', saved: '', template: 'modern', templates: [], jd: '', ats: null, undo: null, busy: '' };
+let cvTimer;
+
+async function loadCv() {
+  const r = await api('/api/cv/master');
+  Object.assign(C, { loaded: true, md: r.markdown, saved: r.markdown, template: r.settings.template, templates: r.templates });
+}
+function renderBuilder() {
+  if (!C.loaded) { loadCv().then(() => S.view === 'builder' && render()).catch((e) => toast(e.message, true)); return '<div class="empty">Loading…</div>'; }
+  const isTemplate = /^# Your Name/m.test(C.md);
+  const tpl = C.templates.map((t) => `<button class="tpl tpl-${esc(t.id)} ${C.template === t.id ? 'on' : ''}" data-tpl="${esc(t.id)}">
+      <span class="thumb"><i class="h"></i><i></i><i class="s"></i><i></i><i></i><i class="s"></i><i></i><i></i></span>
+      <span><b>${esc(t.label)}</b><span>${esc(t.blurb)}</span></span></button>`).join('');
+  const dirty = C.md !== C.saved;
+  return `<div class="b-top"><div class="tpls">${tpl}</div>
+    <div class="b-acts">
+      <button class="btn" data-cv="ai-polish" ${C.busy ? 'disabled' : ''}>${icon('sparkle')}${C.busy === 'polish' ? 'Polishing…' : 'AI polish'}</button>
+      <button class="btn" data-cv="save" ${dirty ? '' : 'disabled'}>${icon('save')}Save as master CV</button>
+      <button class="btn blue" data-cv="pdf" ${C.busy ? 'disabled' : ''}>${icon('download')}${C.busy === 'pdf' ? 'Generating…' : 'Generate PDF'}</button>
+    </div></div>
+  <div class="builder">
+    <div class="panel b-col">
+      <div class="panel-h">${icon('edit')}Markdown <span class="small muted" id="cv-dirty">${dirty ? '· unsaved' : '· saved'}</span>
+        <span class="tools"><button class="mini" data-snip="job">+ Job</button><button class="mini" data-snip="project">+ Project</button><button class="mini" data-snip="edu">+ Education</button>
+        <button class="mini" data-cv="sample">${isTemplate || !C.md.trim() ? 'Load example' : 'Example'}</button></span></div>
+      ${C.lastPdf ? `<div class="undo-bar" style="background:var(--ok-soft);color:var(--ok)">${icon('check')}PDF ready: ${esc(C.lastPdf)}<span style="flex:1"></span>
+        <a class="mini" href="/api/cv?f=${encodeURIComponent(C.lastPdf)}" target="_blank" data-pdf-open>Open</a><a class="mini" href="/api/cv?f=${encodeURIComponent(C.lastPdf)}" download>Download</a><button class="mini" data-cv="close-pdf">×</button></div>` : ''}
+      ${C.undo ? `<div class="undo-bar">${icon('sparkle')}${esc(C.undoMsg)}<span class="spacer" style="flex:1"></span><button class="mini" data-cv="undo">Undo</button></div>` : ''}
+      <textarea class="md" id="cv-md" spellcheck="true">${esc(C.md)}</textarea>
+    </div>
+    <div class="panel b-col">
+      <div class="panel-h">${icon('file')}Preview · ${esc(C.templates.find((t) => t.id === C.template)?.label || '')}<span class="tools small muted">A4 · red line = page break</span></div>
+      <iframe class="pv" id="cv-pv" title="CV preview" sandbox="allow-same-origin"></iframe>
+    </div>
+    <div class="side-col">
+      <div class="panel"><div class="panel-h">${icon('check')}ATS check</div><div class="panel-b" id="cv-ats">${atsHtml()}</div></div>
+      <div class="panel"><div class="panel-h">${icon('target')}Tailor for a job</div><div class="panel-b">
+        <textarea class="jd" id="cv-jd" placeholder="Paste the job description here to see which keywords your CV is missing">${esc(C.jd)}</textarea>
+        <div id="cv-kw">${kwHtml()}</div>
+        <button class="btn" style="margin-top:10px;width:100%;justify-content:center" data-cv="ai-tailor" ${C.busy ? 'disabled' : ''}>${icon('sparkle')}${C.busy === 'tailor' ? 'Tailoring…' : 'AI tailor CV to this job'}</button>
+        <div class="note" style="margin-top:6px">AI only reorders and rewords facts already in your CV. It never invents jobs, numbers or skills. Tailored CVs are not saved as master unless you click Save.</div>
+      </div></div>
+    </div>
+  </div>`;
+}
+function atsHtml() {
+  const a = C.ats; if (!a) return '<div class="muted small">Checking…</div>';
+  const col = a.score >= 80 ? 'var(--ok)' : a.score >= 60 ? 'var(--warn)' : 'var(--bad)';
+  const word = a.score >= 80 ? 'ATS friendly' : a.score >= 60 ? 'Almost there' : 'Needs work';
+  const sorted = [...a.checks].sort((x, y) => ({ fail: 0, warn: 1, ok: 2 }[x.state] - { fail: 0, warn: 1, ok: 2 }[y.state]));
+  return `<div class="ats-h"><div class="ring" style="--p:${a.score};--c:${col}"><b>${a.score}</b></div>
+    <div><div style="font-weight:650;color:${col}">${word}</div><div class="small muted">${a.words} words · ${a.checks.filter((c) => c.state === 'ok').length}/${a.checks.length} checks passed</div></div></div>
+    <ul class="ats-list">${sorted.map((c) => `<li><span class="st ${c.state}">${icon(c.state === 'ok' ? 'check' : c.state === 'warn' ? 'alert' : 'x')}</span>
+      <div><div>${esc(c.label)}</div><div class="d">${esc(c.detail)}</div></div></li>`).join('')}</ul>`;
+}
+function kwHtml() {
+  const k = C.ats?.keywords; if (!k) return C.jd.trim() ? '<div class="note" style="margin-top:6px">No known tech keywords found in this text.</div>' : '';
+  return `<div class="small" style="margin-top:8px"><b>${k.pct}%</b> keyword match</div>
+    ${k.missing.length ? `<div class="note" style="margin-top:6px">Missing. Add only if true:</div><div class="kw">${k.missing.map((w) => `<span class="n">${esc(w)}</span>`).join('')}</div>` : ''}
+    ${k.matched.length ? `<div class="note" style="margin-top:6px">Found in your CV</div><div class="kw">${k.matched.map((w) => `<span class="y">${esc(w)}</span>`).join('')}</div>` : ''}`;
+}
+window.addEventListener('resize', () => fitPreview());
+function fitPreview() {
+  const pv = $('#cv-pv'); const d = pv?.contentDocument; if (!d?.body) return;
+  const sheet = 794 + 28; // 210mm at 96dpi + margins
+  d.documentElement.style.zoom = Math.min(1, pv.clientWidth / sheet).toFixed(3);
+}
+async function refreshCv(now) {
+  clearTimeout(cvTimer);
+  cvTimer = setTimeout(async () => {
+    try {
+      const [html, ats] = await Promise.all([
+        fetch('/api/cv/preview', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-By': 'dashboard' }, body: JSON.stringify({ markdown: C.md, template: C.template }) }).then((r) => r.text()),
+        api('/api/cv/ats', { markdown: C.md, jobText: C.jd }),
+      ]);
+      const pv = $('#cv-pv'); if (pv) { let y = 0; try { y = pv.contentWindow.scrollY; } catch {} pv.srcdoc = html; pv.onload = () => { fitPreview(); try { pv.contentWindow.scrollTo(0, y); } catch {} }; }
+      C.ats = ats;
+      const a = $('#cv-ats'); if (a) a.innerHTML = atsHtml();
+      const k = $('#cv-kw'); if (k) k.innerHTML = kwHtml();
+    } catch (e) { toast(e.message, true); }
+  }, now ? 0 : 350);
+}
+function setCvDirty() { const d = $('#cv-dirty'); if (d) d.textContent = C.md !== C.saved ? '· unsaved' : '· saved'; const b = $('[data-cv="save"]'); if (b) b.disabled = C.md === C.saved; }
+async function cvAction(a) {
+  try {
+    if (a === 'sample') {
+      if (C.md.trim() && !/^# Your Name/m.test(C.md) && !confirm('Replace the editor content with the example CV? (Your saved master CV is not touched until you click Save.)')) return;
+      C.undo = C.md; C.undoMsg = 'Example CV loaded. Replace it with your own details.'; C.md = SAMPLE_CV; render(); return toast('Example loaded. Replace it with your real details.');
+    }
+    if (a === 'undo') { C.md = C.undo; C.undo = null; return render(); }
+    if (a === 'close-pdf') { C.lastPdf = null; return render(); }
+    if (a === 'save') {
+      await api('/api/cv/master', { markdown: C.md }); C.saved = C.md; setCvDirty(); await loadAll(); renderNav();
+      return toast('Saved to profile/master-cv.md. The agent uses this from now on.');
+    }
+    if (a === 'pdf') {
+      C.busy = 'pdf'; render();
+      const r = await api('/api/cv/generate', { markdown: C.md, template: C.template });
+      C.busy = ''; C.lastPdf = r.file; await loadAll(); render();
+      return toast(`PDF ready: ${r.file}`);
+    }
+    if (a === 'ai-polish' || a === 'ai-tailor') {
+      const mode = a === 'ai-tailor' ? 'tailor' : 'polish';
+      if (mode === 'tailor' && C.jd.trim().length < 80) return toast('Paste the job description first', true);
+      C.busy = mode; render();
+      const r = await api('/api/cv/ai', { markdown: C.md, jobText: C.jd, mode });
+      C.undo = C.md; C.undoMsg = 'AI rewrote the CV. Check that every line is true.'; C.md = r.markdown; C.busy = ''; render();
+      return toast(mode === 'tailor' ? 'Tailored. Review it, then Generate PDF.' : 'Polished. Review the changes.');
+    }
+  } catch (e) { C.busy = ''; render(); toast(e.message, true); }
+}
+
+// ---------- render ----------
+function render() {
+  renderNav();
+  const v = view();
+  $('#title').textContent = v.label;
+  const sub = { overview: 'Everything the agent has drafted and done', review: 'Nothing goes public until you approve it',
+    scheduled: 'These run on the next execute', builder: 'Write once, check ATS score, export a professional PDF', cvs: 'One tailored CV per application', activity: 'Logins, drafts, reviews and executions' }[v.id];
+  $('#subtitle').textContent = sub || 'Drafts and their status';
+  const c = $('#content');
+  if (!S.summary) { c.innerHTML = '<div class="empty">Loading…</div>'; return; }
+  c.innerHTML = v.id === 'overview' ? renderOverview() : v.id === 'builder' ? renderBuilder() : v.id === 'cvs' ? renderCvs()
+    : v.id === 'activity' ? `<div class="panel"><div class="panel-b">${feed(S.activity)}</div></div>` : renderQueue();
+  S.dirty = false;
+  c.querySelectorAll('textarea.edit').forEach(autosize);
+  if (v.id === 'builder' && C.loaded) refreshCv(true);
+}
+function autosize(t) { t.style.height = 'auto'; t.style.height = Math.min(Math.max(t.scrollHeight + 2, 96), 560) + 'px'; }
+function go(id) { S.view = id; S.status = 'all'; S.platform = 'all'; S.sel = null; $('#side').classList.remove('open'); render(); $('#content').scrollTop = 0; }
+function open(id) {
+  const it = S.items.find((i) => i.id === id); if (!it) return;
+  const target = it.status === 'pending' ? 'review' : it.status === 'approved' ? 'scheduled' : 'history';
+  go(target); S.sel = id; render();
+}
+
+// ---------- actions ----------
+function collectEdits(card) {
+  const edits = { payload: {} };
+  const ta = $('textarea[data-field]:not([readonly])', card); if (ta) edits.payload[ta.dataset.field] = ta.value;
+  const ans = [...card.querySelectorAll('input[data-answer]:not([readonly])')];
+  if (ans.length) { const it = S.items.find((i) => i.id === card.dataset.id); edits.payload.answers = { ...(it.payload.answers || {}) }; ans.forEach((a) => { edits.payload.answers[a.dataset.answer] = a.value; }); }
+  const sch = $('input[data-sched]:not([disabled])', card); if (sch) edits.scheduledFor = sch.value ? new Date(sch.value).toISOString() : null;
+  return edits;
+}
+async function act(a) {
+  const card = $('#detail [data-id]'); if (!card) return;
+  const id = card.dataset.id, list = filtered(), idx = list.findIndex((i) => i.id === id);
+  try {
+    if ((a === 'save' || a === 'approve') && card.querySelector('textarea[data-field]:not([readonly]), input[data-answer]:not([readonly]), input[data-sched]:not([disabled])'))
+      await api(`/api/items/${id}/edit`, collectEdits(card));
+    if (a !== 'save') await api(`/api/items/${id}/${a}`, {});
+    toast({ approve: 'Approved. It runs on the next execute.', reject: 'Rejected', reopen: 'Reopened for review', save: 'Edits saved' }[a]);
+    await loadAll();
+    if (a !== 'save') { const next = filtered(); S.sel = next[Math.min(idx, next.length - 1)]?.id || null; }
+    render();
+  } catch (e) { toast(e.message, true); }
+}
+function move(d) {
+  const list = filtered(); if (!list.length) return;
+  if (S.dirty && !confirm('Discard unsaved changes?')) return;
+  const idx = list.findIndex((i) => i.id === S.sel);
+  S.sel = list[Math.max(0, Math.min(list.length - 1, idx + d))].id; render();
+  $('.li.on')?.scrollIntoView({ block: 'nearest' });
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-v],[data-go],[data-open],[data-sel],[data-chip],[data-act],[data-cv],[data-tpl],[data-snip]'); if (!t) return;
+  if (t.tagName === 'A') e.preventDefault();
+  if (t.dataset.cv) return cvAction(t.dataset.cv);
+  if (t.dataset.tpl) { C.template = t.dataset.tpl; api('/api/cv/settings', { template: C.template }).catch((er) => toast(er.message, true)); return render(); }
+  if (t.dataset.snip) {
+    const ta = $('#cv-md'), pos = ta.selectionEnd, snip = SNIPPETS[t.dataset.snip];
+    C.md = C.md.slice(0, pos) + snip + C.md.slice(pos); ta.value = C.md; ta.focus(); ta.setSelectionRange(pos + 1, pos + snip.length);
+    setCvDirty(); return refreshCv();
+  }
+  if ((t.dataset.v || t.dataset.go) && S.view === 'builder' && C.md !== C.saved && !confirm('Leave the CV builder? Unsaved changes stay in the editor until you reload the page.')) return;
+  if (t.dataset.v) return go(t.dataset.v);
+  if (t.dataset.go) return go(t.dataset.go);
+  if (t.dataset.open) return open(t.dataset.open);
+  if (t.dataset.sel) { if (S.dirty && S.sel !== t.dataset.sel && !confirm('Discard unsaved changes?')) return; S.sel = t.dataset.sel; return render(); }
+  if (t.dataset.chip) { S[t.dataset.chip] = t.dataset.val; return render(); }
+  if (t.dataset.act) return act(t.dataset.act);
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'q') { S.q = e.target.value; const pos = e.target.selectionStart; render(); const q = $('#q'); q.focus(); q.setSelectionRange(pos, pos); return; }
+  if (e.target.id === 'cv-md') { C.md = e.target.value; setCvDirty(); return refreshCv(); }
+  if (e.target.id === 'cv-jd') { C.jd = e.target.value; return refreshCv(); }
+  if (!e.target.closest('#detail')) return;
+  S.dirty = true; const d = $('#dirty'); if (d) d.hidden = false;
+  if (e.target.matches('textarea[data-field]')) {
+    autosize(e.target);
+    const c = $('[data-count]'); const v = e.target.value;
+    if (c) { const lim = Number(c.dataset.limit) || null; c.textContent = c.dataset.limit !== undefined ? countLabel(v, lim) : `${wc(v)} words`; c.classList.toggle('over', !!lim && v.length > lim); }
+    const pv = $('[data-preview]'); if (pv) pv.textContent = v;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  const typing = ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
+  if (e.key === 'Escape' && typing) return document.activeElement.blur();
+  if ((e.metaKey || e.ctrlKey) && e.key === 's' && S.view === 'builder') { e.preventDefault(); return cvAction('save'); }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+  else if (e.key === 'j') move(1); else if (e.key === 'k') move(-1);
+  else if (e.key === 'a' && $('[data-act="approve"]')) act('approve');
+  else if (e.key === 'r' && $('[data-act="reject"]')) act('reject');
+});
+$('#refresh').onclick = async () => { await loadAll(); render(); toast('Refreshed'); };
+$('#menu').onclick = () => $('#side').classList.toggle('open');
+$('#theme').onclick = () => {
+  const cur = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+  const next = cur === 'dark' ? 'light' : 'dark'; document.documentElement.dataset.theme = next;
+  try { localStorage.setItem('theme', next); } catch {}
+};
+try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch {}
+window.addEventListener('beforeunload', (e) => { if (S.dirty || (C.loaded && C.md !== C.saved)) e.preventDefault(); });
+
+(async () => { render(); await loadAll(); render(); })();
+setInterval(async () => {
+  const typing = ['INPUT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+  if (S.dirty || typing || S.view === 'builder') return;
+  await loadAll().catch(() => {}); render();
+}, 20000);
+</script>
+</body>
+</html>

@@ -1,13 +1,10 @@
-node_modules
-dist
-.next
+node_modules/
 .env
-.env.*.local
-coverage
-*.tsbuildinfo
-
-# local state
+data/
+output/
+logs/
+.chrome-profile/
+devtest/.state/
 .DS_Store
 *.log
-devtest/.state
-.playwright-mcp
+.playwright-mcp/
