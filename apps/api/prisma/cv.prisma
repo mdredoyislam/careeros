@@ -1,0 +1,42 @@
+// CV builder. Back-relations to add:
+//   User:      cvs Cv[]  and  cvVersions CvVersion[]
+//   Workspace: cvs Cv[]
+
+enum CvSource {
+  MANUAL
+  AI_TAILORED
+  RULES_TAILORED
+}
+
+model Cv {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  title       String
+  template    String      @default("classic")
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  versions    CvVersion[]
+
+  @@index([workspaceId, updatedAt])
+}
+
+/// Immutable: every save appends a new number.
+model CvVersion {
+  id          String   @id @default(cuid())
+  cvId        String
+  cv          Cv       @relation(fields: [cvId], references: [id], onDelete: Cascade)
+  number      Int
+  content     Json
+  atsScore    Int?
+  source      CvSource @default(MANUAL)
+  jobTitle    String?
+  note        String?
+  createdById String
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([cvId, number])
+}

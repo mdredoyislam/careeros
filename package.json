@@ -1,0 +1,33 @@
+{
+  "name": "careeros",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CareerOS — AI career agent SaaS (monorepo)",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "infra:up": "docker compose up -d postgres redis mailpit",
+    "infra:down": "docker compose down",
+    "build:shared": "npm run build -w @careeros/shared",
+    "db:migrate": "npm run db:migrate -w @careeros/api",
+    "db:deploy": "npm run db:deploy -w @careeros/api",
+    "db:seed": "npm run db:seed -w @careeros/api",
+    "dev:api": "npm run dev -w @careeros/api",
+    "dev:web": "npm run dev -w @careeros/web",
+    "build": "npm run build:shared && npm run build -w @careeros/api && npm run build -w @careeros/web",
+    "test": "npm run build:shared && npm test -w @careeros/shared && npm test -w @careeros/api && npm run test:e2e -w @careeros/api && npm test -w @careeros/web",
+    "lint": "npm run typecheck --workspaces --if-present"
+  },
+  "allowScripts": {
+    "prisma@6.19.3": true,
+    "@prisma/engines@6.19.3": true,
+    "@prisma/client@6.19.3": true,
+    "msgpackr-extract": false,
+    "esbuild@0.28.2": true
+  }
+}

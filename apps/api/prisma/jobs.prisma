@@ -1,0 +1,109 @@
+// Jobs & applications. Merge into prisma/ and add the back-relations listed at the bottom.
+
+enum JobSource {
+  MANUAL
+  URL
+  LINKEDIN
+  BDJOBS
+  GLASSDOOR
+  UPWORK
+  FIVERR
+  DISCOVERY
+}
+
+enum ApplicationStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SUBMITTED
+  INTERVIEW
+  OFFER
+  REJECTED
+  WITHDRAWN
+}
+
+model JobPosting {
+  id           String        @id @default(cuid())
+  workspaceId  String
+  source       JobSource     @default(MANUAL)
+  url          String?
+  title        String
+  company      String
+  location     String?
+  remote       Boolean       @default(false)
+  description  String        @db.Text
+  keywords     String[]
+  salary       String?
+  /// The employer takes applications by email; the agent can send the CV there from the user's own mailbox after approval.
+  applyEmail   String?
+  createdById  String
+  createdAt    DateTime      @default(now())
+  workspace    Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User          @relation("jobCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  applications Application[]
+
+  // Postgres treats NULLs as distinct, so many pasted (url-less) jobs coexist while each URL imports once.
+  @@unique([workspaceId, url])
+  @@index([workspaceId, createdAt])
+}
+
+model Application {
+  id            String             @id @default(cuid())
+  workspaceId   String
+  jobId         String
+  status        ApplicationStatus  @default(DRAFT)
+  /// Plain id into the CV module (no relation, so the modules migrate independently). Verified at runtime.
+  cvVersionId   String?
+  coverLetter   String?            @db.Text
+  /// AI | TEMPLATE | MANUAL
+  coverSource   String?
+  matchScore    Int?
+  /// The CV's score for this job before the agent tailored it (null when it was not tailored).
+  baseScore     Int?
+  /// Set when the agent drafted it (plain id: AgentRun lives in the agent module).
+  agentRunId    String?
+  notes         String?
+  approvedById  String?
+  approvedAt    DateTime?
+  submittedAt   DateTime?
+  /// Auto-apply after approval: QUEUED | RUNNING | NEEDS_USER | DONE | FAILED. Null = apply by hand.
+  submitState   String?
+  /// What the browser saw or why it stopped (no secrets).
+  submitMessage String?
+  /// Confirmation text or screenshot path from the job site.
+  submitProof   String?
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  workspace     Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  job           JobPosting         @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  // SetNull: removing an admin's account must not delete the applications they approved.
+  approvedBy    User?              @relation("applicationApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  events        ApplicationEvent[]
+
+  @@index([workspaceId, status])
+  @@index([workspaceId, createdAt])
+}
+
+/// Timeline row: one per status change (from = null for creation).
+model ApplicationEvent {
+  id            String             @id @default(cuid())
+  applicationId String
+  actorId       String?
+  from          ApplicationStatus?
+  to            ApplicationStatus
+  note          String?
+  createdAt     DateTime           @default(now())
+  application   Application        @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  // SetNull keeps the history readable after the actor's account is deleted.
+  actor         User?              @relation("applicationEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([applicationId, createdAt])
+}
+
+// Back-relations to add:
+//   model Workspace { jobPostings JobPosting[]  applications Application[] }
+//   model User {
+//     jobsCreated       JobPosting[]       @relation("jobCreator")
+//     approvals         Application[]      @relation("applicationApprover")
+//     applicationEvents ApplicationEvent[] @relation("applicationEventActor")
+//   }

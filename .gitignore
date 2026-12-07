@@ -1,0 +1,13 @@
+node_modules
+dist
+.next
+.env
+.env.*.local
+coverage
+*.tsbuildinfo
+
+# local state
+.DS_Store
+*.log
+devtest/.state
+.playwright-mcp

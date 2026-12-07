@@ -1,0 +1,166 @@
+// Job discovery + agent runtime (Phase 2.2).
+
+enum DiscoverySource {
+  REMOTIVE
+  ARBEITNOW
+  GREENHOUSE
+  LEVER
+  RSS
+  GMAIL_ALERTS
+  /// Job-alert emails read from a mailbox connected with an app password (IMAP).
+  EMAIL_ALERTS
+  ASHBY
+  WORKABLE
+  JOBICY
+  HIMALAYAS
+  REMOTEOK
+  /// Found through the user's own logged-in Upwork browser session.
+  UPWORK
+  /// bdjobs.com public job search (Bangladesh).
+  BDJOBS
+  /// Public LinkedIn job pages found through the server's web search (SearXNG / Brave). No LinkedIn login is used.
+  LINKEDIN
+  /// Public Facebook posts and group posts announcing a job, found through web search.
+  FACEBOOK
+  /// Public X (Twitter) posts announcing a job, found through web search.
+  X
+}
+
+enum RunSchedule {
+  OFF
+  DAILY
+  WEEKLY
+}
+
+enum LeadStatus {
+  NEW
+  SAVED
+  DISMISSED
+  IMPORTED
+}
+
+enum AgentRunStatus {
+  QUEUED
+  RUNNING
+  NEEDS_REVIEW
+  DONE
+  FAILED
+  CANCELLED
+}
+
+enum AgentTrigger {
+  MANUAL
+  SCHEDULE
+}
+
+model SavedSearch {
+  id                  String            @id @default(cuid())
+  workspaceId         String
+  name                String
+  keywords            String[]
+  location            String?
+  remoteOnly          Boolean           @default(false)
+  sources             DiscoverySource[]
+  /// Greenhouse board tokens, Lever company slugs, RSS feed URLs: "greenhouse:acme", "lever:acme", "rss:https://…".
+  boards              String[]
+  /// CV used to score leads and draft applications (plain id into the CV module).
+  cvId                String?
+  minScore            Int               @default(60)
+  schedule            RunSchedule       @default(OFF)
+  /// Agent may draft applications (never submit) for leads at or above minScore.
+  autoDraft           Boolean           @default(false)
+  maxDrafts           Int               @default(3)
+  /// After drafting, the agent also sends each draft for approval (it still never approves).
+  autoRequestApproval Boolean           @default(false)
+  /// Once a human approves, the agent fills in and submits the job site's form itself.
+  autoSubmit          Boolean           @default(false)
+  /// When a lead scores under minScore, the agent saves a tailored CV version for it (facts unchanged) and drafts with that.
+  autoTailor          Boolean           @default(false)
+  lastRunAt           DateTime?
+  createdById         String
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+  workspace           Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy           User              @relation("searchCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  leads               JobLead[]
+  runs                AgentRun[]
+
+  @@index([workspaceId])
+  @@index([schedule])
+}
+
+/// A job found by discovery, before anyone imports it as a JobPosting.
+model JobLead {
+  id          String          @id @default(cuid())
+  workspaceId String
+  searchId    String?
+  source      DiscoverySource
+  externalId  String
+  url         String?
+  title       String
+  company     String
+  location    String?
+  remote      Boolean         @default(false)
+  snippet     String          @db.Text
+  postedAt    DateTime?
+  /// The posting asks for CVs by email (bdjobs "Send your CV to …").
+  applyEmail  String?
+  score       Int?
+  status      LeadStatus      @default(NEW)
+  /// JobPosting created from this lead (plain id).
+  jobId       String?
+  foundAt     DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  workspace   Workspace       @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  search      SavedSearch?    @relation(fields: [searchId], references: [id], onDelete: SetNull)
+
+  @@unique([workspaceId, source, externalId])
+  @@index([workspaceId, status, foundAt])
+}
+
+model AgentRun {
+  id                  String         @id @default(cuid())
+  workspaceId         String
+  searchId            String?
+  trigger             AgentTrigger
+  status              AgentRunStatus @default(QUEUED)
+  triggeredById       String?
+  leadsFound          Int            @default(0)
+  applicationsDrafted Int            @default(0)
+  usedAi              Boolean        @default(false)
+  error               String?
+  queueJobId          String?
+  startedAt           DateTime?
+  finishedAt          DateTime?
+  createdAt           DateTime       @default(now())
+  workspace           Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  search              SavedSearch?   @relation(fields: [searchId], references: [id], onDelete: SetNull)
+  triggeredBy         User?          @relation("agentRunTrigger", fields: [triggeredById], references: [id], onDelete: SetNull)
+  steps               AgentStep[]
+
+  @@index([workspaceId, createdAt])
+  @@index([status])
+}
+
+/// Human-readable trace of what a run did, in order.
+model AgentStep {
+  id        String   @id @default(cuid())
+  runId     String
+  idx       Int
+  kind      String
+  /// ok | skipped | failed
+  status    String
+  message   String
+  data      Json?
+  createdAt DateTime @default(now())
+  run       AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, idx])
+}
+
+/// Stripe webhook idempotency: an event id is processed once.
+model StripeEvent {
+  id        String   @id
+  type      String
+  createdAt DateTime @default(now())
+}

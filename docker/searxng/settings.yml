@@ -1,0 +1,9 @@
+# Local SearXNG for CareerOS "Search the web while drafting". JSON output on, bound to localhost only.
+use_default_settings: true
+server:
+  secret_key: "careeros-local-dev-only-change-in-production"
+  limiter: false
+  image_proxy: false
+search:
+  safe_search: 1
+  formats: [html, json]

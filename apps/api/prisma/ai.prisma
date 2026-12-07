@@ -1,0 +1,61 @@
+// Bring-your-own AI provider per workspace (OpenAI, Anthropic, Gemini, DeepSeek, local Ollama/Qwen, any OpenAI-compatible).
+
+enum AiProviderKind {
+  OPENAI
+  ANTHROPIC
+  GEMINI
+  DEEPSEEK
+  OLLAMA
+  CUSTOM
+}
+
+/// One configured model. The API key is write-only: sealed to this row like Connection.secretEnc.
+model AiProvider {
+  id          String         @id @default(cuid())
+  workspaceId String
+  kind        AiProviderKind
+  label       String
+  model       String
+  /// Only for OLLAMA / CUSTOM; fixed for the hosted providers.
+  baseUrl     String?
+  keyEnc      String?        @db.Text
+  /// Lower runs first; on failure the next one is tried, then the server default, then offline rules.
+  priority    Int            @default(0)
+  enabled     Boolean        @default(true)
+  lastError   String?
+  lastUsedAt  DateTime?
+  createdById String
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  workspace   Workspace      @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId, priority])
+}
+
+enum AiExampleKind {
+  COVER_LETTER
+  POST
+  PROPOSAL
+}
+
+/// Approved work kept as a style example for this workspace's future drafts. Never shown to another workspace;
+/// exported for model training only when the workspace opted in (Workspace.aiShareForTraining), with personal data removed.
+model AiExample {
+  id          String        @id @default(cuid())
+  workspaceId String
+  kind        AiExampleKind
+  /// What it was written for (job title and company, or post topic). Short.
+  context     String
+  output      String        @db.Text
+  /// Only while the workspace shares for training: the prompt and the output with personal details removed.
+  /// Cleared when sharing is turned off.
+  trainInput  String?       @db.Text
+  trainOutput String?       @db.Text
+  /// The approved record (application, post or market task): one example per record, refreshed on re-approval.
+  refId       String
+  createdAt   DateTime      @default(now())
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([kind, refId])
+  @@index([workspaceId, kind, createdAt])
+}

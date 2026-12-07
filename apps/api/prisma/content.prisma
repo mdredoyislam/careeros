@@ -1,0 +1,65 @@
+enum PostPlatform {
+  LINKEDIN
+  X
+  FACEBOOK
+}
+
+/// READY = due and waiting for a human to publish it by hand. CareerOS never posts to a network itself.
+enum PostStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  SCHEDULED
+  READY
+  PUBLISHED
+  FAILED
+  CANCELLED
+}
+
+model Post {
+  id           String       @id @default(cuid())
+  workspaceId  String
+  platform     PostPlatform
+  body         String       @db.Text
+  hashtags     String[]
+  status       PostStatus   @default(DRAFT)
+  scheduledFor DateTime?
+  queueJobId   String?
+  /// ai | rules | manual
+  source       String
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  readyAt      DateTime?
+  /// Opt-in per post, chosen by the approver when scheduling. Off = READY + reminder (the default).
+  autoPublish  Boolean      @default(false)
+  /// OAuth connection to publish through (plain id, verified at runtime).
+  connectionId String?
+  publishedAt  DateTime?
+  externalUrl  String?
+  error        String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  workspace    Workspace    @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User         @relation("postAuthor", fields: [createdById], references: [id], onDelete: Cascade)
+  approvedBy   User?        @relation("postApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+  events       PostEvent[]
+
+  @@index([workspaceId, createdAt])
+  @@index([workspaceId, status, scheduledFor])
+}
+
+/// Timeline row for every status change of a post. actorId null = the system (scheduler).
+model PostEvent {
+  id        String      @id @default(cuid())
+  postId    String
+  actorId   String?
+  from      PostStatus?
+  to        PostStatus
+  note      String?
+  createdAt DateTime    @default(now())
+  post      Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  actor     User?       @relation("postEventActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([postId, createdAt])
+}

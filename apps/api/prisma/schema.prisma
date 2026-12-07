@@ -1,0 +1,178 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum Role {
+  OWNER
+  ADMIN
+  MEMBER
+  VIEWER
+}
+
+enum Plan {
+  FREE
+  PRO
+}
+
+model User {
+  id                 String             @id @default(cuid())
+  email              String             @unique
+  name               String
+  passwordHash       String
+  isSuperAdmin       Boolean            @default(false)
+  emailVerifiedAt    DateTime?
+  status             UserStatus         @default(ACTIVE)
+  lastLoginAt        DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  memberships        Membership[]
+  sessions           Session[]
+  auditLogs          AuditLog[]         @relation("actor")
+  invitesSent        Invitation[]       @relation("inviter")
+  tokens             UserToken[]
+  cvs                Cv[]
+  cvVersions         CvVersion[]
+  jobsCreated        JobPosting[]       @relation("jobCreator")
+  approvals          Application[]      @relation("applicationApprover")
+  applicationEvents  ApplicationEvent[] @relation("applicationEventActor")
+  postsAuthored      Post[]             @relation("postAuthor")
+  postsApproved      Post[]             @relation("postApprover")
+  postEvents         PostEvent[]        @relation("postEventActor")
+  connectionsCreated Connection[]       @relation("connectionCreator")
+  upgradeRequests    UpgradeRequest[]   @relation("upgradeRequester")
+  upgradeDecisions   UpgradeRequest[]   @relation("upgradeDecider")
+  oauthStates        OAuthState[]
+  savedSearches      SavedSearch[]      @relation("searchCreator")
+  agentRunsStarted   AgentRun[]         @relation("agentRunTrigger")
+  marketTasks        MarketTask[]       @relation("marketTaskCreator")
+  marketApprovals    MarketTask[]       @relation("marketTaskApprover")
+}
+
+model Workspace {
+  id                   String           @id @default(cuid())
+  name                 String
+  slug                 String           @unique
+  plan                 Plan             @default(FREE)
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
+  memberships          Membership[]
+  auditLogs            AuditLog[]
+  invitations          Invitation[]
+  cvs                  Cv[]
+  jobPostings          JobPosting[]
+  applications         Application[]
+  posts                Post[]
+  connections          Connection[]
+  upgradeRequests      UpgradeRequest[]
+  oauthStates          OAuthState[]
+  savedSearches        SavedSearch[]
+  jobLeads             JobLead[]
+  agentRuns            AgentRun[]
+  browserSessions      BrowserSession[]
+  marketTasks          MarketTask[]
+  aiProviders          AiProvider[]
+  aiExamples           AiExample[]
+  /// Use approved work from this workspace as examples in new drafts (this workspace only).
+  aiLearn              Boolean          @default(true)
+  /// Look up the company or topic on the web before drafting (needs WEB_SEARCH_URL or BRAVE_SEARCH_API_KEY on the server).
+  aiWebSearch          Boolean          @default(false)
+  /// Opt-in: approved work, with personal details removed, may be used to fine-tune the shared CareerOS model.
+  aiShareForTraining   Boolean          @default(false)
+  // Stripe mirror. The webhook is the only writer; plan follows subscriptionStatus.
+  stripeCustomerId     String?          @unique
+  stripeSubscriptionId String?          @unique
+  subscriptionStatus   String?
+  currentPeriodEnd     DateTime?
+}
+
+model Membership {
+  id          String    @id @default(cuid())
+  userId      String
+  workspaceId String
+  role        Role
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([workspaceId])
+}
+
+/// Refresh-token session. Only the SHA-256 of the token is stored. Tokens rotate on every refresh;
+/// presenting a rotated (old) token revokes the whole family (theft detection).
+model Session {
+  id         String    @id @default(cuid())
+  userId     String
+  familyId   String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  revokedAt  DateTime?
+  replacedBy String?
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+model Invitation {
+  id          String    @id @default(cuid())
+  workspaceId String
+  email       String
+  role        Role
+  tokenHash   String    @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  invitedBy   User      @relation("inviter", fields: [invitedById], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model AuditLog {
+  id          String     @id @default(cuid())
+  workspaceId String?
+  actorId     String?
+  action      String
+  target      String?
+  metadata    Json?
+  createdAt   DateTime   @default(now())
+  workspace   Workspace? @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  actor       User?      @relation("actor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, createdAt])
+  @@index([createdAt])
+}
+
+enum TokenKind {
+  VERIFY_EMAIL
+  RESET_PASSWORD
+}
+
+/// Single-use emailed tokens (email verification, password reset). Only the SHA-256 is stored.
+model UserToken {
+  id        String    @id @default(cuid())
+  userId    String
+  kind      TokenKind
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, kind])
+}

@@ -1,0 +1,62 @@
+// Marketplace browser automation (Upwork proposals, Fiverr gig updates).
+// The agent drafts; a human approves; only then a real browser submits. Every task is one approved action.
+
+enum MarketTaskKind {
+  UPWORK_PROPOSAL
+  FIVERR_GIG_UPDATE
+  UPWORK_PROFILE_UPDATE
+  FIVERR_PROFILE_UPDATE
+}
+
+enum MarketTaskStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  RUNNING
+  /// Browser stopped for the user: CAPTCHA, unknown 2FA prompt, layout it doesn't recognise.
+  NEEDS_USER
+  DONE
+  FAILED
+  CANCELLED
+}
+
+/// Logged-in browser state (cookies + localStorage) for one Connection, sealed to that row like secretEnc.
+model BrowserSession {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  connectionId String    @unique
+  stateEnc     String    @db.Text
+  lastUsedAt   DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([workspaceId])
+}
+
+model MarketTask {
+  id           String           @id @default(cuid())
+  workspaceId  String
+  connectionId String
+  kind         MarketTaskKind
+  status       MarketTaskStatus @default(DRAFT)
+  title        String
+  /// Proposal: {jobUrl, coverLetter, rate?, answers?}. Gig: {gigUrl, title?, description?, tags?, price?}.
+  payload      Json
+  result       Json?
+  error        String?
+  /// JobLead this proposal came from (plain id).
+  leadId       String?
+  createdById  String
+  approvedById String?
+  approvedAt   DateTime?
+  startedAt    DateTime?
+  finishedAt   DateTime?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  workspace    Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy    User             @relation("marketTaskCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  approvedBy   User?            @relation("marketTaskApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status, createdAt])
+}

@@ -1,0 +1,117 @@
+// CONNECTIONS + BILLING (Phase 2). Merge into prisma/schema.prisma.
+// Back-relations to add:
+//   Workspace: connections Connection[]  ·  upgradeRequests UpgradeRequest[]
+//   User:      connectionsCreated Connection[] @relation("connectionCreator")
+//              upgradeRequests    UpgradeRequest[] @relation("upgradeRequester")
+//              upgradeDecisions   UpgradeRequest[] @relation("upgradeDecider")
+
+enum Platform {
+  LINKEDIN
+  BDJOBS
+  GLASSDOOR
+  FIVERR
+  UPWORK
+  GMAIL
+  X
+  FACEBOOK
+  /// Any mailbox through IMAP/SMTP with an app password: reads job alerts, sends email applications after approval.
+  EMAIL
+}
+
+enum ConnectionAuth {
+  PASSWORD
+  OAUTH
+}
+
+enum OAuthProvider {
+  GOOGLE
+  LINKEDIN
+  X
+  FACEBOOK
+}
+
+enum ConnectionStatus {
+  NOT_CONNECTED
+  CONNECTED
+  NEEDS_ATTENTION
+  DISABLED
+}
+
+/// A platform account the agent may later act through. The secret is write-only:
+/// AES-256-GCM over {c: id, s: secret} so a ciphertext copied to another row fails to open.
+model Connection {
+  id             String           @id @default(cuid())
+  workspaceId    String
+  platform       Platform
+  label          String
+  username       String?
+  secretEnc      String?          @db.Text
+  status         ConnectionStatus @default(NOT_CONNECTED)
+  lastCheckedAt  DateTime?
+  authType       ConnectionAuth   @default(PASSWORD)
+  /// OAuth only: sealed {a: accessToken, r?: refreshToken} bound to this row, like secretEnc.
+  oauthEnc       String?          @db.Text
+  tokenExpiresAt DateTime?
+  /// Provider's stable account id (Google sub, LinkedIn person id).
+  externalId     String?
+  scopes         String[]
+  createdById    String
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+  workspace      Workspace        @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  createdBy      User             @relation("connectionCreator", fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, platform, username])
+  @@index([workspaceId])
+}
+
+enum UpgradeStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
+/// Manual upgrade flow (no payment provider yet). At most one PENDING per workspace, enforced by the API.
+model UpgradeRequest {
+  id            String        @id @default(cuid())
+  workspaceId   String
+  requestedById String
+  plan          Plan          @default(PRO)
+  message       String?
+  /// Manual payment (bKash Send Money): the payer's bKash number and the transaction id from their receipt. A super admin checks them before approving.
+  paymentMethod String?
+  payerNumber   String?
+  trxId         String?       @unique
+  amount        Int?
+  status        UpgradeStatus @default(PENDING)
+  decidedById   String?
+  decidedAt     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  workspace     Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  requestedBy   User          @relation("upgradeRequester", fields: [requestedById], references: [id], onDelete: Cascade)
+  decidedBy     User?         @relation("upgradeDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+
+  @@index([workspaceId, status])
+  @@index([status, createdAt])
+}
+
+/// One pending OAuth sign-in. The state value only lives in the redirect; we keep its hash.
+/// The PKCE verifier is encrypted so a DB read alone can't finish someone else's sign-in.
+model OAuthState {
+  id              String        @id @default(cuid())
+  stateHash       String        @unique
+  provider        OAuthProvider
+  workspaceId     String
+  userId          String
+  codeVerifierEnc String        @db.Text
+  /// Existing connection being re-authorised, if any.
+  connectionId    String?
+  expiresAt       DateTime
+  usedAt          DateTime?
+  createdAt       DateTime      @default(now())
+  workspace       Workspace     @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+}
